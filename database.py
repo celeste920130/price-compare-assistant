@@ -179,10 +179,12 @@ def get_compare_table() -> list[dict]:
                 variant_key,
                 MAX(variant)  AS variant,
                 MAX(brand)    AS brand,
-                MIN(CASE WHEN platform='蝦皮' AND price IS NOT NULL THEN price END) AS shopee_price,
-                MIN(CASE WHEN platform='momo'  AND price IS NOT NULL THEN price END) AS momo_price,
-                MAX(CASE WHEN platform='蝦皮' THEN full_title END) AS shopee_title,
-                MAX(CASE WHEN platform='momo'  THEN full_title END) AS momo_title,
+                MIN(CASE WHEN platform='蝦皮'   AND price IS NOT NULL THEN price END) AS shopee_price,
+                MIN(CASE WHEN platform='momo'   AND price IS NOT NULL THEN price END) AS momo_price,
+                MIN(CASE WHEN platform='Amazon' AND price IS NOT NULL THEN price END) AS amazon_price,
+                MAX(CASE WHEN platform='蝦皮'   THEN full_title END) AS shopee_title,
+                MAX(CASE WHEN platform='momo'   THEN full_title END) AS momo_title,
+                MAX(CASE WHEN platform='Amazon' THEN full_title END) AS amazon_title,
                 AVG(confidence) AS confidence
             FROM extractions
             WHERE model_id_normalized != '' AND parse_error = 0
@@ -194,9 +196,15 @@ def get_compare_table() -> list[dict]:
     result = []
     for row in rows:
         d = dict(row)
-        s, m = d.get("shopee_price"), d.get("momo_price")
-        d["price_diff"]     = round(m - s, 2)            if (s is not None and m is not None) else None
-        d["subsidy_needed"] = round(max(0.0, m - s), 2)  if (s is not None and m is not None) else None
+        prices = [p for p in [d.get("shopee_price"), d.get("momo_price"), d.get("amazon_price")] if p is not None]
+        if len(prices) >= 2:
+            d["price_diff"]     = round(max(prices) - min(prices), 2)
+            d["cheapest"]       = min(prices)
+            d["most_expensive"] = max(prices)
+        else:
+            d["price_diff"]     = None
+            d["cheapest"]       = prices[0] if prices else None
+            d["most_expensive"] = prices[0] if prices else None
         result.append(d)
     return result
 
@@ -205,7 +213,7 @@ def get_compare_csv() -> str:
     rows = get_compare_table()
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["型號", "規格版本", "品牌", "蝦皮價", "momo價", "差額", "需補貼", "信心分數", "蝦皮標題", "momo標題"])
+    writer.writerow(["型號", "規格版本", "品牌", "蝦皮價", "momo價", "Amazon價", "最大差額", "最低價", "信心分數", "蝦皮標題", "momo標題", "Amazon標題"])
     for r in rows:
         conf = r.get("confidence")
         writer.writerow([
@@ -214,11 +222,13 @@ def get_compare_csv() -> str:
             r.get("brand") or "",
             r["shopee_price"]    if r["shopee_price"]    is not None else "",
             r["momo_price"]      if r["momo_price"]      is not None else "",
+            r["amazon_price"]    if r["amazon_price"]    is not None else "",
             r["price_diff"]      if r["price_diff"]      is not None else "",
-            r["subsidy_needed"]  if r["subsidy_needed"]  is not None else "",
+            r["cheapest"]        if r["cheapest"]        is not None else "",
             f"{conf * 100:.0f}%" if conf is not None else "",
-            r.get("shopee_title") or "",
-            r.get("momo_title")   or "",
+            r.get("shopee_title")  or "",
+            r.get("momo_title")    or "",
+            r.get("amazon_title")  or "",
         ])
     return "﻿" + buf.getvalue()  # UTF-8 BOM for Excel
 

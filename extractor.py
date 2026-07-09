@@ -47,7 +47,7 @@ EXTRACT_PROMPT = """你是電商商品資訊辨識專家。請從這張截圖中
 ━━━ 每筆資料格式（所有欄位必填）━━━
 
 {
-  "platform": "蝦皮" 或 "momo" 或 "unknown",
+  "platform": "蝦皮" 或 "momo" 或 "Amazon" 或 "unknown",
   "brand": "品牌名稱",
   "model_id": "原始型號，例如 M12FID2、M18 FID3",
   "model_id_normalized": "去除所有空格與非英數字符並轉大寫，例如 M12FID2、M18FID3",
@@ -76,7 +76,10 @@ EXTRACT_PROMPT = """你是電商商品資訊辨識專家。請從這張截圖中
 1. model_id 是最重要欄位，通常英數混合（M12FID2、M18FID3、HD18 等）
 2. model_id_normalized：去除所有空格與非英數字符，全部轉大寫
 3. price：取「現在可購買的特價」，原價劃線不算
-4. platform：從 logo / UI 風格判斷，不確定填 unknown 並降低 confidence"""
+4. platform：從 logo / UI 風格判斷，不確定填 unknown 並降低 confidence
+   - 蝦皮：橘色 logo、蝦皮購物字樣
+   - momo：紅色 momo logo
+   - Amazon：亞馬遜 smile logo、"加入購物車" 黃色按鈕、amazon.co.jp / amazon.com / amazon.com.tw"""
 
 
 def compress_image(image_bytes: bytes) -> Image.Image:
