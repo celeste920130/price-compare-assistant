@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>競品比價助手</title>
+<style>
+/* ── Reset & Base ──────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', sans-serif;
+       background: #f1f5f9; color: #1e293b; font-size: 14px; line-height: 1.5; }
+
+/* ── Layout ────────────────────────────────────────────────────────────── */
+.app { max-width: 1280px; margin: 0 auto; padding: 24px 20px; }
+.card { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.logo-text { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.logo-sub  { font-size: 12px; color: #94a3b8; margin-top: 1px; }
+#modelBadge { font-size: 11px; background: #f1f5f9; border: 1px solid #e2e8f0;
+              padding: 4px 12px; border-radius: 20px; color: #64748b; }
+
+/* ── Upload card ───────────────────────────────────────────────────────── */
+.upload-card { padding: 20px; margin-bottom: 16px; }
+.drop-zone { border: 2px dashed #cbd5e1; border-radius: 10px; padding: 40px 24px;
+             text-align: center; cursor: pointer; transition: all .2s; user-select: none; }
+.drop-zone:hover     { border-color: #3b82f6; background: #eff6ff; }
+.drop-zone.drag-over { border-color: #2563eb; background: #dbeafe; }
+.drop-zone.has-files { border-color: #22c55e; background: #f0fdf4; border-style: solid; }
+.drop-icon { font-size: 36px; margin-bottom: 10px; }
+.drop-title{ font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.drop-sub  { font-size: 12px; color: #94a3b8; }
+
+.file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.chip { display: flex; align-items: center; gap: 5px; background: #f8fafc;
+        border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px 10px; font-size: 12px; }
+.chip-remove { cursor: pointer; color: #94a3b8; font-size: 14px; line-height: 1; }
+.chip-remove:hover { color: #ef4444; }
+
+.upload-actions { display: none; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* ── Progress ──────────────────────────────────────────────────────────── */
+.progress-card { padding: 18px 20px; margin-bottom: 16px; display: none; }
+.progress-header{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.progress-title { font-weight: 600; }
+.progress-count { font-size: 13px; color: #64748b; }
+.bar-outer { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; }
+.bar-inner { height: 100%; background: #3b82f6; border-radius: 3px; width: 0%;
+             transition: width .3s ease; }
+.progress-list { margin-top: 12px; max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.pitem { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #64748b; }
+.dot  { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #e2e8f0; }
+.dot.processing { background: #f59e0b; animation: pulse 1s infinite; }
+.dot.done       { background: #22c55e; }
+.dot.error      { background: #ef4444; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── Tabs ──────────────────────────────────────────────────────────────── */
+.tab-bar { display: flex; gap: 0; border-bottom: 2px solid #e2e8f0; margin-bottom: 0; }
+.tab-btn { padding: 10px 20px; border: none; background: none; cursor: pointer; font-size: 14px;
+           font-weight: 500; color: #64748b; border-bottom: 2px solid transparent;
+           margin-bottom: -2px; transition: color .15s; }
+.tab-btn:hover  { color: #3b82f6; }
+.tab-btn.active { color: #3b82f6; border-bottom-color: #3b82f6; }
+
+/* ── Section card ──────────────────────────────────────────────────────── */
+.section-card { padding: 20px; border-radius: 0 0 12px 12px; }
+.section-head { display: flex; justify-content: space-between; align-items: center;
+                margin-bottom: 16px; }
+.section-title { font-size: 15px; font-weight: 600; }
+.btn-group { display: flex; gap: 8px; }
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+.btn { padding: 7px 14px; border-radius: 7px; border: none; cursor: pointer; font-size: 13px;
+       font-weight: 500; transition: all .15s; }
+.btn-primary  { background: #3b82f6; color: white; }
+.btn-primary:hover  { background: #2563eb; }
+.btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+.btn-outline  { background: white; color: #374151; border: 1px solid #d1d5db; }
+.btn-outline:hover  { background: #f9fafb; }
+.btn-danger-soft { background: white; color: #dc2626; border: 1px solid #fca5a5; }
+.btn-danger-soft:hover { background: #fef2f2; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* ── Table ─────────────────────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { background: #f8fafc; padding: 9px 12px; text-align: left; font-weight: 600;
+           color: #64748b; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+tbody tr { transition: background .1s; }
+tbody tr:hover { background: #f8fafc; }
+tbody td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+.row-error { background: #fff5f5 !important; }
+
+/* ── Badges ────────────────────────────────────────────────────────────── */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px;
+         font-size: 11px; font-weight: 600; }
+.badge-red   { background: #fee2e2; color: #dc2626; }
+.badge-green { background: #dcfce7; color: #16a34a; }
+.badge-blue  { background: #dbeafe; color: #2563eb; }
+.badge-gray  { background: #f1f5f9; color: #64748b; }
+.plt-shopee  { background: #fff1f0; color: #e53e3e; }
+.plt-momo    { background: #fff7ed; color: #c2410c; }
+.plt-unknown { background: #f8fafc; color: #94a3b8; }
+
+/* ── Numbers ───────────────────────────────────────────────────────────── */
+.num { font-variant-numeric: tabular-nums; }
+.subsidy-pos { color: #dc2626; font-weight: 600; }
+.subsidy-zero { color: #16a34a; font-weight: 600; }
+.conf-hi  { color: #16a34a; }
+.conf-mid { color: #d97706; }
+.conf-lo  { color: #dc2626; }
+.muted    { color: #cbd5e1; }
+
+/* ── Inline edit ───────────────────────────────────────────────────────── */
+.editable { cursor: pointer; border-radius: 4px; }
+.editable:hover { background: #eff6ff; }
+.cell-input, .cell-select {
+  border: 1px solid #3b82f6; border-radius: 4px; padding: 2px 6px;
+  font-size: 13px; outline: none; background: white; width: 100%; min-width: 70px;
+}
+
+/* ── Empty state ───────────────────────────────────────────────────────── */
+.empty { text-align: center; padding: 48px 24px; color: #94a3b8; }
+.empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+/* ── Toast ─────────────────────────────────────────────────────────────── */
+#toast { position: fixed; bottom: 24px; right: 24px; padding: 11px 18px; border-radius: 8px;
+         font-size: 13px; font-weight: 500; color: white; opacity: 0; pointer-events: none;
+         transition: opacity .25s; z-index: 999; }
+#toast.show { opacity: 1; }
+
+/* ── Search input ──────────────────────────────────────────────────────── */
+.search-input { border: 1px solid #d1d5db; border-radius: 7px; padding: 7px 12px;
+                font-size: 13px; outline: none; background: white; }
+.search-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.15); }
+.search-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ── Watchlist ─────────────────────────────────────────────────────────── */
+.wl-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+           border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 8px; transition: background .1s; }
+.wl-item:hover { background: #f8fafc; }
+.wl-item.disabled { opacity: .45; }
+.wl-kw   { font-weight: 600; font-size: 14px; flex: 1; }
+.wl-lbl  { font-size: 12px; color: #94a3b8; }
+.wl-time { font-size: 11px; color: #cbd5e1; white-space: nowrap; }
+
+/* ── Toggle switch ─────────────────────────────────────────────────────── */
+.toggle { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-track { position: absolute; inset: 0; background: #cbd5e1; border-radius: 11px;
+                cursor: pointer; transition: .2s; }
+.toggle-track::before { content: ''; position: absolute; width: 16px; height: 16px;
+                          left: 3px; top: 3px; background: white; border-radius: 50%; transition: .2s; }
+.toggle input:checked ~ .toggle-track { background: #3b82f6; }
+.toggle input:checked ~ .toggle-track::before { transform: translateX(16px); }
+
+/* ── Batch log ─────────────────────────────────────────────────────────── */
+.batch-log { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;
+             max-height: 180px; overflow-y: auto; font-size: 12px; font-family: 'SF Mono', monospace;
+             display: flex; flex-direction: column; gap: 3px; }
+.blog-line     { color: #475569; }
+.blog-line.ok  { color: #16a34a; }
+.blog-line.err { color: #dc2626; }
+
+/* ── Settings form ─────────────────────────────────────────────────────── */
+.settings-form { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
+.setting-row { display: flex; flex-direction: column; gap: 5px; }
+.setting-row label { font-size: 13px; font-weight: 600; color: #374151; }
+.setting-row .search-input { width: 100%; }
+.setting-hint { font-size: 11px; color: #94a3b8; }
+.setting-sep { padding-top: 12px; border-top: 1px solid #f1f5f9; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header>
+    <div>
+      <div class="logo-text">競品比價助手</div>
+      <div class="logo-sub">蝦皮 × momo 截圖辨識比價</div>
+    </div>
+    <div id="modelBadge">載入中...</div>
+  </header>
+
+  <!-- Upload -->
+  <div class="card upload-card">
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-icon">📂</div>
+      <div class="drop-title">拖拉截圖到這裡，或點擊選擇</div>
+      <div class="drop-sub">支援 JPG / PNG / WebP，蝦皮和 momo 截圖可混合上傳</div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </div>
+    <div class="file-chips" id="fileChips"></div>
+    <div class="upload-actions" id="uploadActions">
+      <button class="btn btn-outline btn-sm" id="clearFilesBtn">清除</button>
+      <button class="btn btn-primary btn-sm" id="startBtn">開始辨識</button>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="card progress-card" id="progressCard">
+    <div class="progress-header">
+      <span class="progress-title" id="progressTitle">處理中...</span>
+      <span class="progress-count" id="progressCount">0 / 0</span>
+    </div>
+    <div class="bar-outer"><div class="bar-inner" id="progressBar"></div></div>
+    <div class="progress-list" id="progressList"></div>
+  </div>
+
+  <!-- Tabs + content card -->
+  <div class="card">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="compare">比價表</button>
+      <button class="tab-btn"        data-tab="records">原始資料</button>
+      <button class="tab-btn"        data-tab="search">搜尋 momo</button>
+      <button class="tab-btn"        data-tab="watchlist">監控清單</button>
+      <button class="tab-btn"        data-tab="settings">設定</button>
+    </div>
+
+    <!-- 比價表 -->
+    <div class="section-card tab-content" id="compareTab">
+      <div class="section-head">
+        <span class="section-title">比價表</span>
+        <div class="btn-group">
+          <button class="btn btn-outline btn-sm" onclick="loadCompare()">重新整理</button>
+          <button class="btn btn-primary btn-sm" onclick="exportCSV()">匯出 CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>型號</th><th>規格版本</th><th>品牌</th>
+            <th>蝦皮價</th><th>momo 價</th>
+            <th>差額</th><th>需補貼</th>
+            <th>信心</th><th>蝦皮標題</th><th>momo 標題</th>
+          </tr></thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 原始資料 -->
+    <div class="section-card tab-content" id="recordsTab" style="display:none">
+      <div class="section-head">
+        <span class="section-title">原始資料</span>
+        <div class="btn-group">
+          <button class="btn btn-outline btn-sm" onclick="loadRecords()">重新整理</button>
+          <button class="btn btn-danger-soft btn-sm" onclick="clearAll()">清除所有資料</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>來源檔案</th><th>平台</th><th>品牌</th><th>型號</th><th>規格版本</th>
+            <th>完整標題</th><th>價格</th><th>公司貨</th><th>信心</th><th>備註</th><th></th>
+          </tr></thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 搜尋 momo -->
+    <div class="section-card tab-content" id="searchTab" style="display:none">
+      <div class="section-head">
+        <span class="section-title">單一關鍵字搜尋</span>
+      </div>
+      <div class="search-bar" style="margin-bottom:16px">
+        <input type="text" id="searchKeyword" placeholder="型號關鍵字，例如 M18FID3"
+               class="search-input" style="flex:1;max-width:360px"
+               onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn btn-primary" id="searchBtn" onclick="doSearch()">搜尋</button>
+      </div>
+      <div id="searchStatus" style="font-size:13px;color:#64748b;margin-bottom:12px;display:none"></div>
+      <div id="searchResultsWrap" style="display:none">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>平台</th><th>型號</th><th>規格版本</th><th>價格</th><th>相符度</th><th>標題</th>
+            </tr></thead>
+            <tbody id="searchResultBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:12px">
+          <button class="btn btn-primary btn-sm" onclick="saveSearchResults()">儲存到資料庫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 監控清單 -->
+    <div class="section-card tab-content" id="watchlistTab" style="display:none">
+      <div class="section-head">
+        <span class="section-title">監控清單</span>
+        <button class="btn btn-primary btn-sm" id="runBatchBtn" onclick="runBatch()">立即搜尋全部</button>
+      </div>
+      <div class="search-bar" style="margin-bottom:16px;gap:6px">
+        <input type="text" id="newKeyword" placeholder="型號關鍵字，例如 M18FID3"
+               class="search-input" style="flex:1;max-width:280px"
+               onkeydown="if(event.key==='Enter')addWatchlistItem()">
+        <input type="text" id="newLabel" placeholder="備註（選填）" class="search-input" style="width:150px">
+        <button class="btn btn-outline btn-sm" onclick="addWatchlistItem()">新增</button>
+      </div>
+      <div id="watchlistItems"></div>
+      <div id="batchProgressWrap" style="display:none;margin-top:16px">
+        <div class="progress-header">
+          <span class="progress-title" id="batchTitle">批次搜尋中...</span>
+          <span class="progress-count" id="batchCount"></span>
+        </div>
+        <div class="bar-outer" style="margin:8px 0"><div class="bar-inner" id="batchBar"></div></div>
+        <div class="batch-log" id="batchLog"></div>
+      </div>
+    </div>
+
+    <!-- 設定 -->
+    <div class="section-card tab-content" id="settingsTab" style="display:none">
+      <div class="section-head">
+        <span class="section-title">通知設定</span>
+        <div class="btn-group">
+          <button class="btn btn-outline btn-sm" onclick="testNotify()">測試通知</button>
+          <button class="btn btn-primary btn-sm" onclick="saveSettings()">儲存設定</button>
+        </div>
+      </div>
+      <div class="settings-form">
+        <div class="setting-row">
+          <label>Slack Webhook URL</label>
+          <input type="url" id="slackWebhook" placeholder="https://hooks.slack.com/services/..." class="search-input">
+          <span class="setting-hint">填入後，排程或手動執行完會自動發 Slack 訊息</span>
+        </div>
+        <div class="setting-row">
+          <label>通知 Email</label>
+          <input type="email" id="notifyEmail" placeholder="your@email.com" class="search-input">
+          <span class="setting-hint">需同時在 .env 設定 SMTP_* 才能發信</span>
+        </div>
+        <div class="setting-row">
+          <label>通知門檻（NT$）</label>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="number" id="notifyThreshold" placeholder="0" min="0" class="search-input" style="width:120px">
+            <span class="setting-hint">蝦皮比 momo 貴超過此金額才通知，0 = 任何差價都通知</span>
+          </div>
+        </div>
+        <div class="setting-row setting-sep">
+          <label style="color:#94a3b8">SMTP 設定（在 .env 設定，重啟 server 生效）</label>
+          <div id="smtpStatus" style="font-size:12px;color:#94a3b8;margin-top:2px">載入中...</div>
+        </div>
+        <div class="setting-row" style="font-size:12px;color:#94a3b8">
+          每日排程時間：由 .env 的 SCHEDULE_HOUR 設定。目前：
+          <strong id="scheduleHour" style="color:#475569">—</strong> 時整
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ── 狀態 ──────────────────────────────────────────────────────────────────
+let pendingFiles = [];
+
+// ── 初始化 ────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadHealth();
+  loadCompare();
+  loadRecords();
+  loadWatchlist();
+  initTabs();
+  initUpload();
+});
+
+async function loadHealth() {
+  try {
+    const d = await fetch('/health').then(r => r.json());
+    document.getElementById('modelBadge').textContent = d.model || '';
+  } catch {}
+}
+
+// ── 分頁 ──────────────────────────────────────────────────────────────────
+function initTabs() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab + 'Tab').style.display = 'block';
+      // N1 fix：每次點 settings tab 都重新載入，確保和後端同步
+      if (btn.dataset.tab === 'settings') loadSettings(true);
+    });
+  });
+}
+
+// ── 上傳 & 拖拉 ───────────────────────────────────────────────────────────
+function initUpload() {
+  const zone  = document.getElementById('dropZone');
+  const input = document.getElementById('fileInput');
+
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { addFiles([...input.files]); input.value = ''; });
+
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    addFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')));
+  });
+
+  document.getElementById('clearFilesBtn').addEventListener('click', clearFiles);
+  document.getElementById('startBtn').addEventListener('click', startExtract);
+}
+
+function addFiles(files) {
+  files.forEach(f => {
+    if (!pendingFiles.some(p => p.name === f.name && p.size === f.size)) pendingFiles.push(f);
+  });
+  renderChips();
+}
+
+function renderChips() {
+  const chips   = document.getElementById('fileChips');
+  const actions = document.getElementById('uploadActions');
+  const zone    = document.getElementById('dropZone');
+  chips.innerHTML = '';
+  if (!pendingFiles.length) {
+    actions.style.display = 'none';
+    zone.classList.remove('has-files');
+    return;
+  }
+  zone.classList.add('has-files');
+  actions.style.display = 'flex';
+  pendingFiles.forEach((f, i) => {
+    const el = document.createElement('div');
+    el.className = 'chip';
+    el.innerHTML = `<span>${f.name}</span><span class="chip-remove" data-i="${i}">✕</span>`;
+    chips.appendChild(el);
+  });
+  chips.querySelectorAll('.chip-remove').forEach(x =>
+    x.addEventListener('click', () => { pendingFiles.splice(+x.dataset.i, 1); renderChips(); })
+  );
+}
+
+function clearFiles() { pendingFiles = []; renderChips(); }
+
+// ── 辨識流程 ──────────────────────────────────────────────────────────────
+async function startExtract() {
+  if (!pendingFiles.length) return;
+
+  const total = pendingFiles.length;
+  const fd = new FormData();
+  pendingFiles.forEach(f => fd.append('files', f));
+
+  // 顯示進度
+  const card  = document.getElementById('progressCard');
+  const bar   = document.getElementById('progressBar');
+  const count = document.getElementById('progressCount');
+  const title = document.getElementById('progressTitle');
+  const list  = document.getElementById('progressList');
+  card.style.display = 'block';
+  list.innerHTML = '';
+  bar.style.width = '0%';
+  title.textContent = '處理中...';
+  count.textContent = `0 / ${total}`;
+
+  const startBtn = document.getElementById('startBtn');
+  startBtn.disabled = true;
+  startBtn.textContent = '辨識中...';
+
+  try {
+    const resp = await fetch('/extract/stream', { method: 'POST', body: fd });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop(); // 保留未完成的 chunk
+      for (const part of parts) {
+        if (!part.startsWith('data: ')) continue;
+        let evt;
+        try { evt = JSON.parse(part.slice(6)); } catch { continue; }
+        handleSSE(evt, list, bar, count, title, total);
+      }
+    }
+  } catch (e) {
+    toast(`辨識失敗：${e.message}`, 'error');
+  } finally {
+    startBtn.disabled = false;
+    startBtn.textContent = '開始辨識';
+  }
+}
+
+async function handleSSE(evt, list, bar, count, title, total) {
+  if (evt.type === 'progress') {
+    count.textContent = `${evt.current} / ${evt.total}`;
+    bar.style.width = `${(evt.current / evt.total) * 100}%`;
+    const item = document.createElement('div');
+    item.className = 'pitem';
+    item.id = `pitem-${evt.current}`;
+    item.innerHTML = `<div class="dot processing"></div><span class="fname">${evt.filename}</span>`;
+    list.appendChild(item);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  if (evt.type === 'result') {
+    const item = document.getElementById(`pitem-${evt.index + 1}`);
+    if (item) {
+      const items = evt.items || [];
+      const hasError = items.some(it => it.parse_error);
+      item.querySelector('.dot').className = 'dot ' + (hasError ? 'error' : 'done');
+      const summary = hasError
+        ? ` ⚠ ${items[0]?.notes || '辨識失敗'}`
+        : ` — ${items[0]?.platform}｜${items[0]?.model_id || '—'}｜` +
+          items.map(it => `${it.variant_key || it.variant || '無規格'}:NT$${it.price ?? '—'}`).join(' / ');
+      item.querySelector('.fname').textContent += summary;
+    }
+  }
+
+  if (evt.type === 'done') {
+    title.textContent = `完成！${evt.total} 張，${evt.errors} 張有錯誤`;
+    bar.style.width = '100%';
+    await fetch('/records/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(evt.results),
+    });
+    await Promise.all([loadCompare(), loadRecords()]);
+    clearFiles();
+    toast(`辨識完成，已儲存 ${evt.total - evt.errors} 筆`);
+  }
+}
+
+// ── 比價表 ────────────────────────────────────────────────────────────────
+async function loadCompare() {
+  const rows = await fetch('/compare').then(r => r.json());
+  const tbody = document.getElementById('compareBody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><div class="empty-icon">📊</div>尚無比價資料，請上傳截圖</div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const p = v => v != null ? `NT$${v.toLocaleString()}` : `<span class="muted">—</span>`;
+    const diff = v => {
+      if (v == null) return `<span class="muted">—</span>`;
+      return `<span class="${v > 0 ? 'subsidy-pos' : v < 0 ? 'conf-hi' : ''}">${v > 0 ? '+' : ''}${v.toLocaleString()}</span>`;
+    };
+    const sub = v => {
+      if (v == null) return `<span class="muted">—</span>`;
+      return v === 0
+        ? `<span class="badge badge-green">持平</span>`
+        : `<span class="badge badge-red">補 ${v.toLocaleString()}</span>`;
+    };
+    const conf = v => {
+      if (v == null) return '—';
+      const cls = v >= .9 ? 'conf-hi' : v >= .7 ? 'conf-mid' : 'conf-lo';
+      return `<span class="${cls}">${Math.round(v*100)}%</span>`;
+    };
+    const trunc = (s, n=28) => s ? (s.length > n ? s.slice(0, n) + '…' : s) : '—';
+    const vkey = r.variant_key || r.variant || '—';
+    return `<tr>
+      <td><strong>${r.model_id_normalized}</strong></td>
+      <td><span class="badge badge-gray" style="font-size:12px">${esc(vkey)}</span></td>
+      <td>${r.brand || '—'}</td>
+      <td class="num">${p(r.shopee_price)}</td>
+      <td class="num">${p(r.momo_price)}</td>
+      <td class="num">${diff(r.price_diff)}</td>
+      <td>${sub(r.subsidy_needed)}</td>
+      <td>${conf(r.confidence)}</td>
+      <td style="font-size:12px;color:#64748b" title="${r.shopee_title||''}">${trunc(r.shopee_title)}</td>
+      <td style="font-size:12px;color:#64748b" title="${r.momo_title||''}">${trunc(r.momo_title)}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function exportCSV() {
+  const resp = await fetch('/export/csv');
+  const blob = await resp.blob();
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: `price_compare_${new Date().toISOString().slice(0,10)}.csv`,
+  });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ── 原始資料表 ─────────────────────────────────────────────────────────────
+async function loadRecords() {
+  const rows = await fetch('/records').then(r => r.json());
+  const tbody = document.getElementById('recordsBody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="10"><div class="empty"><div class="empty-icon">📋</div>尚無資料</div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const pc = r.platform === '蝦皮' ? 'plt-shopee' : r.platform === 'momo' ? 'plt-momo' : 'plt-unknown';
+    const cc = r.confidence >= .9 ? 'conf-hi' : r.confidence >= .7 ? 'conf-mid' : 'conf-lo';
+    return `<tr data-id="${r.id}" ${r.parse_error ? 'class="row-error"' : ''}>
+      <td style="font-size:11px;color:#94a3b8;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.source_file)}">${esc(r.source_file)}</td>
+      <td><span class="badge ${pc} editable" data-field="platform">${esc(r.platform)}</span></td>
+      <td class="editable" data-field="brand">${esc(r.brand)}</td>
+      <td class="editable" data-field="model_id"><strong>${esc(r.model_id)}</strong></td>
+      <td class="editable" data-field="variant_key" style="font-size:12px">${esc(r.variant_key || r.variant)}</td>
+      <td class="editable" data-field="full_title" style="max-width:200px;font-size:12px">${esc(r.full_title)}</td>
+      <td class="editable num" data-field="price">${r.price != null ? r.price.toLocaleString() : ''}</td>
+      <td style="text-align:center">${r.is_official ? '<span class="badge badge-blue">公司貨</span>' : '<span class="muted">—</span>'}</td>
+      <td><span class="${cc}">${r.confidence != null ? Math.round(r.confidence*100)+'%' : '—'}</span></td>
+      <td class="editable" data-field="notes" style="font-size:12px;color:#94a3b8;max-width:140px">${esc(r.notes)}</td>
+      <td><button class="btn btn-sm btn-danger-soft" onclick="deleteRecord(${r.id})">刪除</button></td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('tr[data-id]').forEach(row => {
+    const id = +row.dataset.id;
+    row.querySelectorAll('.editable').forEach(cell =>
+      cell.addEventListener('click', () => makeEditable(cell, id, cell.dataset.field))
+    );
+  });
+}
+
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function makeEditable(cell, id, field) {
+  if (cell.querySelector('input,select')) return;
+  const original = cell.textContent.trim();
+  let el;
+  if (field === 'platform') {
+    el = document.createElement('select');
+    el.className = 'cell-select';
+    ['蝦皮','momo','unknown'].forEach(v => {
+      const o = Object.assign(document.createElement('option'), { value: v, textContent: v });
+      if (v === original) o.selected = true;
+      el.appendChild(o);
+    });
+  } else {
+    el = document.createElement('input');
+    el.className = 'cell-input';
+    el.type = field === 'price' ? 'number' : 'text';
+    el.value = field === 'price' ? (original.replace(/,/g,'') || '') : original;
+  }
+
+  const save = async () => {
+    const val = el.value.trim();
+    const body = {};
+    body[field] = field === 'price' ? (val === '' ? null : parseFloat(val)) : val;
+    try {
+      const resp = await fetch(`/records/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) throw new Error();
+      toast('已儲存');
+      await Promise.all([loadRecords(), loadCompare()]);
+    } catch {
+      toast('儲存失敗', 'error');
+      cell.textContent = original;
+    }
+  };
+
+  cell.innerHTML = '';
+  cell.appendChild(el);
+  el.focus();
+  el.addEventListener('blur', save);
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  el.blur();
+    if (e.key === 'Escape') { cell.textContent = original; }
+  });
+}
+
+async function deleteRecord(id) {
+  if (!confirm('確定要刪除這筆資料？')) return;
+  await fetch(`/records/${id}`, { method: 'DELETE' });
+  await Promise.all([loadRecords(), loadCompare()]);
+  toast('已刪除');
+}
+
+async function clearAll() {
+  if (!confirm('確定要清除所有辨識資料？此操作無法復原。')) return;
+  await fetch('/records', { method: 'DELETE' });
+  await Promise.all([loadCompare(), loadRecords()]);
+  toast('已清除所有資料');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+let _toastTimer;
+function toast(msg, type = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = type === 'error' ? '#dc2626' : '#1e293b';
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── 搜尋 momo ─────────────────────────────────────────────────────────────
+let _searchItems = [];
+
+async function doSearch() {
+  const kw = document.getElementById('searchKeyword').value.trim();
+  if (!kw) return;
+  const btn    = document.getElementById('searchBtn');
+  const status = document.getElementById('searchStatus');
+  const wrap   = document.getElementById('searchResultsWrap');
+  btn.disabled = true;
+  btn.textContent = '搜尋中...';
+  status.style.display = 'block';
+  status.textContent = `正在搜尋 momo「${kw}」，請稍候（約 15～25 秒）...`;
+  wrap.style.display = 'none';
+  try {
+    const resp = await fetch('/search/momo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword: kw, save: false }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.detail || `伺服器錯誤 HTTP ${resp.status}`);
+    }
+    _searchItems = data.results || [];
+    renderSearchResults(_searchItems);
+    status.textContent = `搜尋完成：${data.total} 筆，${data.errors} 筆有錯誤`;
+    wrap.style.display = _searchItems.length ? 'block' : 'none';
+  } catch (e) {
+    status.textContent = `搜尋失敗：${e.message}`;
+    toast('搜尋失敗', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '搜尋';
+  }
+}
+
+function renderSearchResults(items) {
+  document.getElementById('searchResultBody').innerHTML = items.map(it => {
+    if (it.parse_error) {
+      return `<tr class="row-error"><td colspan="6" style="color:#dc2626;padding:8px 12px">⚠ ${esc(it.notes)}</td></tr>`;
+    }
+    const mc = it.match_confidence ?? 0;
+    const mcCls = mc >= .8 ? 'conf-hi' : mc >= .5 ? 'conf-mid' : 'conf-lo';
+    const pc = it.platform === '蝦皮' ? 'plt-shopee' : it.platform === 'momo' ? 'plt-momo' : 'plt-unknown';
+    return `<tr>
+      <td><span class="badge ${pc}">${esc(it.platform)}</span></td>
+      <td><strong>${esc(it.model_id)}</strong></td>
+      <td><span class="badge badge-gray" style="font-size:12px">${esc(it.variant_key || it.variant || '—')}</span></td>
+      <td class="num">${it.price != null ? 'NT$' + it.price.toLocaleString() : '<span class="muted">—</span>'}</td>
+      <td><span class="${mcCls}">${Math.round(mc * 100)}%</span></td>
+      <td style="font-size:12px;color:#64748b;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+          title="${esc(it.full_title)}">${esc(it.full_title)}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function saveSearchResults() {
+  const good = _searchItems.filter(it => !it.parse_error);
+  if (!good.length) { toast('無可儲存的資料', 'error'); return; }
+  await fetch('/records/batch', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(good),
+  });
+  await Promise.all([loadCompare(), loadRecords()]);
+  toast(`已儲存 ${good.length} 筆`);
+}
+
+// ── 監控清單 ──────────────────────────────────────────────────────────────
+async function loadWatchlist() {
+  const items = await fetch('/watchlist').then(r => r.json()).catch(() => []);
+  renderWatchlist(items);
+}
+
+function renderWatchlist(items) {
+  const wrap = document.getElementById('watchlistItems');
+  if (!items.length) {
+    wrap.innerHTML = '<div class="empty"><div class="empty-icon">📋</div>尚無監控項目，在上方輸入型號關鍵字新增</div>';
+    return;
+  }
+  wrap.innerHTML = items.map(it => {
+    const lastRun = it.last_run_at
+      ? new Date(it.last_run_at + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })
+      : '從未執行';
+    return `<div class="wl-item ${it.enabled ? '' : 'disabled'}" id="wl-${it.id}">
+      <label class="toggle" title="${it.enabled ? '停用' : '啟用'}">
+        <input type="checkbox" ${it.enabled ? 'checked' : ''} onchange="toggleWatchlistItem(${it.id})">
+        <div class="toggle-track"></div>
+      </label>
+      <span class="wl-kw">${esc(it.keyword)}</span>
+      ${it.label ? `<span class="wl-lbl">${esc(it.label)}</span>` : ''}
+      <span class="wl-time">上次：${lastRun}</span>
+      <button class="btn btn-sm btn-danger-soft" onclick="deleteWatchlistItem(${it.id})">刪除</button>
+    </div>`;
+  }).join('');
+}
+
+async function addWatchlistItem() {
+  const kw = document.getElementById('newKeyword').value.trim();
+  if (!kw) { toast('請輸入關鍵字', 'error'); return; }
+  const label = document.getElementById('newLabel').value.trim();
+  await fetch('/watchlist', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keyword: kw, label }),
+  });
+  document.getElementById('newKeyword').value = '';
+  document.getElementById('newLabel').value = '';
+  await loadWatchlist();
+  toast('已新增');
+}
+
+async function deleteWatchlistItem(id) {
+  if (!confirm('確定要刪除此監控項目？')) return;
+  await fetch(`/watchlist/${id}`, { method: 'DELETE' });
+  await loadWatchlist();
+  toast('已刪除');
+}
+
+async function toggleWatchlistItem(id) {
+  await fetch(`/watchlist/${id}/toggle`, { method: 'PATCH' });
+  await loadWatchlist(); // B3 fix：整個 reload 確保 UI 與後端狀態同步
+}
+
+async function runBatch() {
+  const btn  = document.getElementById('runBatchBtn');
+  const wrap = document.getElementById('batchProgressWrap');
+  const bar  = document.getElementById('batchBar');
+  const cnt  = document.getElementById('batchCount');
+  const title = document.getElementById('batchTitle');
+  const log  = document.getElementById('batchLog');
+
+  btn.disabled = true;
+  btn.textContent = '搜尋中...';
+  wrap.style.display = 'block';
+  bar.style.width = '0%';
+  log.innerHTML = '';
+  title.textContent = '批次搜尋中...';
+  cnt.textContent = '';
+
+  try {
+    const resp = await fetch('/search/momo/batch/stream', { method: 'POST' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop();
+      for (const part of parts) {
+        if (!part.startsWith('data: ')) continue;
+        let evt;
+        try { evt = JSON.parse(part.slice(6)); } catch { continue; }
+
+        if (evt.type === 'start') {
+          cnt.textContent = `0 / ${evt.total}`;
+        }
+        if (evt.type === 'progress') {
+          bar.style.width = `${(evt.current / evt.total) * 100}%`;
+          cnt.textContent = `${evt.current} / ${evt.total}`;
+          const line = document.createElement('div');
+          line.className = 'blog-line';
+          // M3 fix：用 keyword 當 id，避免依賴 cnt.textContent 時序問題
+          line.dataset.kw = evt.keyword;
+          line.textContent = `▶ ${evt.keyword}`;
+          log.appendChild(line);
+          log.scrollTop = log.scrollHeight;
+        }
+        if (evt.type === 'result') {
+          // M3 fix：直接用 keyword 找對應行
+          const target = log.querySelector(`[data-kw="${CSS.escape(evt.keyword)}"]`) || log.lastElementChild;
+          if (target) {
+            target.className = `blog-line ${evt.errors ? 'err' : 'ok'}`;
+            target.textContent = `${evt.errors ? '✗' : '✓'} ${evt.keyword}  找到 ${evt.count} 筆，儲存 ${evt.saved} 筆`;
+          }
+        }
+        if (evt.type === 'done') {
+          bar.style.width = '100%';
+          title.textContent = `完成！${evt.total} 個關鍵字，通知 ${evt.notified} 則`;
+          const line = document.createElement('div');
+          line.className = 'blog-line ok';
+          line.textContent = '━━ 全部完成 ━━';
+          log.appendChild(line);
+          log.scrollTop = log.scrollHeight;
+          await Promise.all([loadCompare(), loadRecords(), loadWatchlist()]);
+          toast(evt.notified > 0 ? `已發送 ${evt.notified} 則通知` : '批次搜尋完成');
+        }
+      }
+    }
+  } catch (e) {
+    toast(`批次搜尋失敗：${e.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '立即搜尋全部';
+  }
+}
+
+// ── 設定 ──────────────────────────────────────────────────────────────────
+async function loadSettings(force = false) {
+  try {
+    const d = await fetch('/settings').then(r => r.json());
+    document.getElementById('slackWebhook').value     = d.slack_webhook    || '';
+    document.getElementById('notifyEmail').value      = d.notify_email     || '';
+    document.getElementById('notifyThreshold').value  = d.notify_threshold ?? '0';
+    document.getElementById('scheduleHour').textContent = d.schedule_hour ?? '9';
+    document.getElementById('smtpStatus').textContent = d.smtp_configured
+      ? '✓ 已設定（SMTP_HOST / SMTP_USER / SMTP_PASS）'
+      : '✗ 未設定，請在 .env 填入 SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS';
+  } catch {}
+}
+
+async function saveSettings() {
+  await fetch('/settings', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      slack_webhook:    document.getElementById('slackWebhook').value.trim(),
+      notify_email:     document.getElementById('notifyEmail').value.trim(),
+      notify_threshold: document.getElementById('notifyThreshold').value || '0',
+    }),
+  });
+  toast('設定已儲存');
+}
+
+async function testNotify() {
+  try {
+    const data = await fetch('/notify/test', { method: 'POST' }).then(r => {
+      if (!r.ok) return r.json().then(e => { throw new Error(e.detail); });
+      return r.json();
+    });
+    const parts = [];
+    if ('slack' in data) parts.push('Slack ' + (data.slack ? '✓' : '✗'));
+    if ('email' in data) parts.push('Email ' + (data.email ? '✓' : '✗'));
+    toast(`測試：${parts.join('，')}`);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+</script>
+</body>
+</html>
